@@ -47,13 +47,13 @@ button,.project-actions a{min-height:44px;min-width:44px}.project-card h3,.note-
 <link rel="stylesheet" href="./history.css?v=0.16.13">
 <script src="./history-core.js?v=0.16.12"></script>
 <link rel="stylesheet" href="./studio-hub.css?v=0.17.0">
-<script src="./studio-transport.js?v=0.17.0" defer></script>
+<script src="./studio-transport.js?v=0.17.1" defer></script>
 <script src="./studio-hub.js?v=0.17.0" defer></script>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand"><div class="brand-mark">AI.</div><div><div class="brand-title">AI Desk Hub <span id="appVersion" style="font-size:10px;color:#8090a3;font-weight:400">v0.17.0</span></div><div class="brand-sub">PERSONAL WORK SYSTEM</div></div></div>
+    <div class="brand"><div class="brand-mark">AI.</div><div><div class="brand-title">AI Desk Hub <span id="appVersion" style="font-size:10px;color:#8090a3;font-weight:400">v0.17.1</span></div><div class="brand-sub">PERSONAL WORK SYSTEM</div></div></div>
     <nav class="nav" aria-label="主导航">
       <button class="active" data-page="today">工作台 <span>01</span></button>
       <button data-page="topics">今日话题 <span>02</span></button>
@@ -300,8 +300,8 @@ setInterval(()=>{if(!document.hidden&&document.getElementById('page-radar').clas
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.getElementById('page-radar').classList.contains('active')&&Date.now()-radarCheckedAt>30*60000)loadCuratedProjects();});
 document.getElementById('taskList').addEventListener('change',e=>{if(!e.target.matches('.task-check'))return;const row=e.target.closest('[data-task]');const task=state.tasks.find(t=>t.id===row.dataset.task);if(task){task.done=e.target.checked;persist();renderTasks();}});
 document.getElementById('taskList').addEventListener('click',e=>{if(!e.target.matches('.delete-task'))return;const row=e.target.closest('[data-task]');state.tasks=state.tasks.filter(t=>t.id!==row.dataset.task);persist();renderTasks();toast('待办已删除');});
-function addTask(text,category='待办'){state.tasks.push({id:'t'+Date.now()+Math.random().toString(16).slice(2,6),text,category,done:false});const saved=persist();renderTasks();return saved;}
-function capture(){const input=document.getElementById('captureInput');const text=input.value.trim();if(!text){input.focus();toast('先写下一句话，再保存。');return;}const type=document.getElementById('captureType').value;const now=new Date();const time=now.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit'});let saved;if(type==='待办'){saved=addTask(text,'快速记录');if(saved)toast('已加入待办');}else{state.notes.push({id:'n'+Date.now(),text,type,time});saved=persist();renderNotes();if(saved)toast(type==='灵感'?'灵感已保存':'研究线索已保存');}if(!saved)toast('保存失败，内容仅留在当前页面，请立即导出备份');input.value='';}
+function addTask(text,category='待办'){const previous=JSON.parse(JSON.stringify(state));state.tasks.push({id:'t'+Date.now()+Math.random().toString(16).slice(2,6),text,category,done:false});const saved=persist();if(!saved)state=previous;renderTasks();return saved;}
+function capture(){const input=document.getElementById('captureInput');const text=input.value.trim();if(!text){input.focus();toast('先写下一句话，再保存。');return;}const type=document.getElementById('captureType').value;const now=new Date();const time=now.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit'});let saved;if(type==='待办'){saved=addTask(text,'快速记录');if(saved)toast('已加入待办');}else{const previous=JSON.parse(JSON.stringify(state));state.notes.push({id:'n'+Date.now(),text,type,time});saved=persist();if(!saved)state=previous;renderNotes();if(saved)toast(type==='灵感'?'灵感已保存':'研究线索已保存');}if(!saved){toast('保存失败，输入已保留，请释放空间后重试');return;}input.value='';}
 document.getElementById('captureSave').addEventListener('click',capture);document.getElementById('captureInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();capture();}});
 document.getElementById('filters').addEventListener('click',e=>{const button=e.target.closest('[data-filter]');if(button){radarFilter=button.dataset.filter;renderProjects();}});
 document.getElementById('radarSearch').addEventListener('input',renderProjects);
@@ -319,7 +319,7 @@ document.getElementById('page-radar').addEventListener('click',e=>{
 document.getElementById('exportBtn').addEventListener('click',()=>{const payload={exportedAt:new Date().toISOString(),tasks:state.tasks,notes:state.notes,workday:state.workday||null,calendarEvents:window.deskCalendarEvents?window.deskCalendarEvents():[]};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ai-desk-hub-records.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已导出本地任务与记录');});
 window.addEventListener('desk-preferences-applied',()=>{radarSaved=new Set(JSON.parse(localStorage.getItem(RADAR_SAVED_KEY)||'[]'));renderProjects();});
 function updateClock(){const now=new Date();document.getElementById('clock').textContent=now.toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});document.getElementById('dateText').textContent=now.toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'long',day:'numeric',weekday:'long'});}setInterval(updateClock,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateClock();});window.addEventListener('pageshow',updateClock);updateClock();renderTasks();renderNotes();renderProjects();loadCuratedProjects();
-if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))){navigator.serviceWorker.register('./sw.js?v=0.16.14',{updateViaCache:'none'}).catch(()=>{console.warn('离线缓存注册失败，请检查 HTTPS 与 sw.js 路径。');});}
+if('serviceWorker' in navigator && (location.protocol==='https:' || ['localhost','127.0.0.1'].includes(location.hostname))){navigator.serviceWorker.register('./sw.js?v=0.17.1',{updateViaCache:'none'}).catch(()=>{console.warn('离线缓存注册失败，请检查 HTTPS 与 sw.js 路径。');});}
 </script>
 <dialog id="eventDialog" aria-labelledby="eventDialogTitle">
   <form id="eventForm">

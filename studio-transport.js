@@ -21,7 +21,10 @@ function create({serviceURL,storage=localStorage,fetcher=fetch,onStatus=()=>{}})
     const pending=JSON.parse(storage.getItem('studio-pending-operations')||'[]').filter(x=>x!==id);storage.setItem('studio-pending-operations',JSON.stringify(pending));
     if(op.result.status>=400)throw Error(op.result.data.detail||'Mac 未能完成此操作');return op.result.data;
    }
-   if(['interrupted','revoked'].includes(op.status))throw Error(op.status==='revoked'?'设备配对已被撤销，此操作未执行':'处理意外中断，请刷新检查，系统未自动重复执行。');
+   if(['interrupted','revoked'].includes(op.status)){
+    storage.setItem('studio-pending-operations',JSON.stringify(JSON.parse(storage.getItem('studio-pending-operations')||'[]').filter(x=>x!==id)));
+    throw Error(op.status==='revoked'?'设备配对已被撤销，请重新配对后检查结果':'处理意外中断，请刷新核对结果后再操作；系统未自动重复执行。');
+   }
    onStatus(op.status==='queued'?'操作已提交云端 · 等待 Mac 处理，完成后才显示已保存':'Mac 正在处理 · 请稍候');await sleep(2000);
   }
   throw Error('操作仍在队列中，尚未确认完成。可稍后刷新查看，请勿重复提交。');
